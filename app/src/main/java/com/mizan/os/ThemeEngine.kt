@@ -1,276 +1,89 @@
 package com.mizan.os
 
+import android.content.Context
 import android.graphics.Color
+import kotlin.random.Random
 
 data class MizanTheme(
-    val name: String,
-    val bg: Int,
-    val primary: Int,
-    val secondary: Int,
-    val accent: Int,
-    val tick: Int,
-    val hudText: Int,
-    val dockBg: Int,
-    val orbInner: Int,
-    val orbMid: Int,
-    val animStyle: String,
+    val modeIndex: Int,      // 0 = Cockpit, 1 = Bamboo Ink, 2 = Living AI
+    val styleIndex: Int,     // 0..5
+    val modeName: String,
+    val styleName: String,
+    val bgColor: Int,
+    val primaryColor: Int,
+    val secondaryColor: Int,
+    val accentColor: Int,
+    val textColor: Int,
+    val subtleTextColor: Int,
     val isLight: Boolean = false
 )
 
 object ThemeEngine {
-    val modeNames = arrayOf("COCKPIT", "BAMBOO INK", "LIVING AI")
+    private const val PREFS = "mizan_prefs"
+    private const val KEY_MODE = "theme_mode"
+    private const val KEY_STYLE = "theme_style"
 
     val cockpitThemes = listOf(
-        MizanTheme(
-            name = "ARC REACTOR",
-            bg = Color.BLACK,
-            primary = Color.parseColor("#00E5FF"),
-            secondary = Color.parseColor("#40C4FF"),
-            accent = Color.parseColor("#FFB300"),
-            tick = Color.parseColor("#005662"),
-            hudText = Color.parseColor("#00E5FF"),
-            dockBg = Color.argb(18, 0, 229, 255),
-            orbInner = Color.argb(242, 180, 248, 255),
-            orbMid = Color.argb(115, 0, 184, 212),
-            animStyle = "arc-turbine"
-        ),
-        MizanTheme(
-            name = "EMERALD MATRIX",
-            bg = Color.BLACK,
-            primary = Color.parseColor("#00E676"),
-            secondary = Color.parseColor("#69F0AE"),
-            accent = Color.parseColor("#FFFFFF"),
-            tick = Color.parseColor("#145A32"),
-            hudText = Color.parseColor("#00E676"),
-            dockBg = Color.argb(18, 0, 230, 118),
-            orbInner = Color.argb(242, 200, 255, 220),
-            orbMid = Color.argb(115, 0, 200, 83),
-            animStyle = "matrix-radar"
-        ),
-        MizanTheme(
-            name = "SOLAR AMBER",
-            bg = Color.BLACK,
-            primary = Color.parseColor("#FFAB00"),
-            secondary = Color.parseColor("#FFD740"),
-            accent = Color.parseColor("#FF3D00"),
-            tick = Color.parseColor("#6D4C00"),
-            hudText = Color.parseColor("#FFAB00"),
-            dockBg = Color.argb(18, 255, 171, 0),
-            orbInner = Color.argb(242, 255, 236, 179),
-            orbMid = Color.argb(115, 255, 145, 0),
-            animStyle = "solar-trails"
-        ),
-        MizanTheme(
-            name = "CRIMSON PULSE",
-            bg = Color.BLACK,
-            primary = Color.parseColor("#FF1744"),
-            secondary = Color.parseColor("#FF5252"),
-            accent = Color.parseColor("#FFD600"),
-            tick = Color.parseColor("#6B0018"),
-            hudText = Color.parseColor("#FF5252"),
-            dockBg = Color.argb(18, 255, 23, 68),
-            orbInner = Color.argb(242, 255, 205, 210),
-            orbMid = Color.argb(115, 213, 0, 0),
-            animStyle = "crimson-target"
-        ),
-        MizanTheme(
-            name = "COBALT PLASMA",
-            bg = Color.BLACK,
-            primary = Color.parseColor("#2979FF"),
-            secondary = Color.parseColor("#82B1FF"),
-            accent = Color.parseColor("#00E5FF"),
-            tick = Color.parseColor("#0D2B6B"),
-            hudText = Color.parseColor("#82B1FF"),
-            dockBg = Color.argb(20, 41, 121, 255),
-            orbInner = Color.argb(242, 187, 222, 251),
-            orbMid = Color.argb(115, 41, 98, 255),
-            animStyle = "cobalt-orbit"
-        ),
-        MizanTheme(
-            name = "VIOLET CYBER",
-            bg = Color.BLACK,
-            primary = Color.parseColor("#BB86FC"),
-            secondary = Color.parseColor("#03DAC5"),
-            accent = Color.parseColor("#03DAC5"),
-            tick = Color.parseColor("#5E35B1"),
-            hudText = Color.parseColor("#03DAC5"),
-            dockBg = Color.argb(18, 187, 134, 252),
-            orbInner = Color.argb(242, 224, 176, 255),
-            orbMid = Color.argb(115, 124, 77, 255),
-            animStyle = "violet-neural"
-        )
+        MizanTheme(0, 0, "COCKPIT", "Arc Reactor", Color.parseColor("#04070D"), Color.parseColor("#00E5FF"), Color.parseColor("#0B2A3D"), Color.parseColor("#FFAB00"), Color.parseColor("#E6F7FF"), Color.parseColor("#7CA9C2")),
+        MizanTheme(0, 1, "COCKPIT", "Emerald Matrix", Color.parseColor("#030B06"), Color.parseColor("#00E676"), Color.parseColor("#0A331C"), Color.parseColor("#69F0AE"), Color.parseColor("#E8FFF0"), Color.parseColor("#6EA885")),
+        MizanTheme(0, 2, "COCKPIT", "Violet Cyber", Color.parseColor("#000000"), Color.parseColor("#A855F7"), Color.parseColor("#2E1065"), Color.parseColor("#E879F9"), Color.parseColor("#F5E8FF"), Color.parseColor("#A78BFA")),
+        MizanTheme(0, 3, "COCKPIT", "Solar Amber", Color.parseColor("#0D0703"), Color.parseColor("#FFAB00"), Color.parseColor("#3D2408"), Color.parseColor("#FF6D00"), Color.parseColor("#FFF5E6"), Color.parseColor("#C29B6B")),
+        MizanTheme(0, 4, "COCKPIT", "Crimson Pulse", Color.parseColor("#0C0306"), Color.parseColor("#FF1744"), Color.parseColor("#3D0B17"), Color.parseColor("#FF80AB"), Color.parseColor("#FFE8EE"), Color.parseColor("#BA7A88")),
+        MizanTheme(0, 5, "COCKPIT", "Cobalt Plasma", Color.parseColor("#030712"), Color.parseColor("#2979FF"), Color.parseColor("#0B1E47"), Color.parseColor("#00B0FF"), Color.parseColor("#E8F1FF"), Color.parseColor("#7C98C9"))
     )
 
     val bambooThemes = listOf(
-        MizanTheme(
-            name = "ZEN PARCHMENT",
-            bg = Color.parseColor("#F4EFE6"),
-            primary = Color.parseColor("#1C1B18"),
-            secondary = Color.parseColor("#6B655B"),
-            accent = Color.parseColor("#8B3A2B"),
-            tick = Color.parseColor("#9E9688"),
-            hudText = Color.parseColor("#1C1B18"),
-            dockBg = Color.argb(16, 28, 27, 24),
-            orbInner = Color.parseColor("#1C1B18"),
-            orbMid = Color.argb(70, 28, 27, 24),
-            animStyle = "ink-ripples",
-            isLight = true
-        ),
-        MizanTheme(
-            name = "E-INK PAPER",
-            bg = Color.parseColor("#FAFAFA"),
-            primary = Color.parseColor("#09090B"),
-            secondary = Color.parseColor("#52525B"),
-            accent = Color.parseColor("#09090B"),
-            tick = Color.parseColor("#A1A1AA"),
-            hudText = Color.parseColor("#09090B"),
-            dockBg = Color.argb(14, 9, 9, 11),
-            orbInner = Color.parseColor("#09090B"),
-            orbMid = Color.argb(70, 9, 9, 11),
-            animStyle = "vernier-compass",
-            isLight = true
-        ),
-        MizanTheme(
-            name = "SUMI OBSIDIAN",
-            bg = Color.parseColor("#0C0C0E"),
-            primary = Color.parseColor("#F4F3EF"),
-            secondary = Color.parseColor("#9E9B93"),
-            accent = Color.parseColor("#FFFFFF"),
-            tick = Color.parseColor("#45433E"),
-            hudText = Color.parseColor("#F4F3EF"),
-            dockBg = Color.argb(18, 244, 243, 239),
-            orbInner = Color.parseColor("#F4F3EF"),
-            orbMid = Color.argb(70, 244, 243, 239),
-            animStyle = "ink-ripples",
-            isLight = false
-        ),
-        MizanTheme(
-            name = "NOIR CONTRAST",
-            bg = Color.BLACK,
-            primary = Color.WHITE,
-            secondary = Color.parseColor("#8E8E93"),
-            accent = Color.WHITE,
-            tick = Color.parseColor("#3A3A3C"),
-            hudText = Color.WHITE,
-            dockBg = Color.argb(18, 255, 255, 255),
-            orbInner = Color.WHITE,
-            orbMid = Color.argb(70, 255, 255, 255),
-            animStyle = "vernier-compass",
-            isLight = false
-        ),
-        MizanTheme(
-            name = "MIST GRAPHITE",
-            bg = Color.parseColor("#E6E4DF"),
-            primary = Color.parseColor("#222326"),
-            secondary = Color.parseColor("#63666E"),
-            accent = Color.parseColor("#111113"),
-            tick = Color.parseColor("#96989E"),
-            hudText = Color.parseColor("#222326"),
-            dockBg = Color.argb(16, 34, 35, 38),
-            orbInner = Color.parseColor("#222326"),
-            orbMid = Color.argb(70, 34, 35, 38),
-            animStyle = "brush-orbit",
-            isLight = true
-        ),
-        MizanTheme(
-            name = "SEPIA SCROLL",
-            bg = Color.parseColor("#EFE4D2"),
-            primary = Color.parseColor("#2A1D15"),
-            secondary = Color.parseColor("#735C4C"),
-            accent = Color.parseColor("#5C2C16"),
-            tick = Color.parseColor("#A6907C"),
-            hudText = Color.parseColor("#2A1D15"),
-            dockBg = Color.argb(16, 42, 29, 21),
-            orbInner = Color.parseColor("#2A1D15"),
-            orbMid = Color.argb(70, 42, 29, 21),
-            animStyle = "brush-orbit",
-            isLight = true
-        )
+        MizanTheme(1, 0, "BAMBOO INK", "Zen Parchment", Color.parseColor("#F2EFE9"), Color.parseColor("#1C1C1C"), Color.parseColor("#C8C2B8"), Color.parseColor("#8C2D19"), Color.parseColor("#141414"), Color.parseColor("#5A5650"), isLight = true),
+        MizanTheme(1, 1, "BAMBOO INK", "E-Ink Paper", Color.parseColor("#FAFAFA"), Color.parseColor("#111111"), Color.parseColor("#CCCCCC"), Color.parseColor("#333333"), Color.parseColor("#000000"), Color.parseColor("#555555"), isLight = true),
+        MizanTheme(1, 2, "BAMBOO INK", "Sumi Obsidian", Color.parseColor("#0B0B0B"), Color.parseColor("#E5E5E5"), Color.parseColor("#333333"), Color.parseColor("#FFFFFF"), Color.parseColor("#F5F5F5"), Color.parseColor("#999999")),
+        MizanTheme(1, 3, "BAMBOO INK", "Noir Contrast", Color.parseColor("#000000"), Color.parseColor("#FFFFFF"), Color.parseColor("#262626"), Color.parseColor("#D4D4D4"), Color.parseColor("#FFFFFF"), Color.parseColor("#888888")),
+        MizanTheme(1, 4, "BAMBOO INK", "Mist Graphite", Color.parseColor("#1E2022"), Color.parseColor("#CFD4D9"), Color.parseColor("#3A3F44"), Color.parseColor("#90A4AE"), Color.parseColor("#ECEFF1"), Color.parseColor("#90979E")),
+        MizanTheme(1, 5, "BAMBOO INK", "Sepia Scroll", Color.parseColor("#EDE0CE"), Color.parseColor("#3B2C1E"), Color.parseColor("#C4B097"), Color.parseColor("#7D4427"), Color.parseColor("#2B1F14"), Color.parseColor("#6E5945"), isLight = true)
     )
 
-    val aiCoreThemes = listOf(
-        MizanTheme(
-            name = "SOLAR SINGULARITY",
-            bg = Color.BLACK,
-            primary = Color.parseColor("#FFAB00"),
-            secondary = Color.parseColor("#FFD740"),
-            accent = Color.parseColor("#FF3D00"),
-            tick = Color.parseColor("#FFAB00"),
-            hudText = Color.parseColor("#FFAB00"),
-            dockBg = Color.argb(18, 255, 171, 0),
-            orbInner = Color.argb(242, 255, 240, 195),
-            orbMid = Color.argb(122, 255, 111, 0),
-            animStyle = "solar-singularity"
-        ),
-        MizanTheme(
-            name = "QUANTUM GYRO",
-            bg = Color.BLACK,
-            primary = Color.parseColor("#2979FF"),
-            secondary = Color.parseColor("#82B1FF"),
-            accent = Color.parseColor("#00E5FF"),
-            tick = Color.parseColor("#2979FF"),
-            hudText = Color.parseColor("#82B1FF"),
-            dockBg = Color.argb(18, 41, 121, 255),
-            orbInner = Color.argb(242, 200, 232, 255),
-            orbMid = Color.argb(115, 41, 98, 255),
-            animStyle = "quantum-gyro"
-        ),
-        MizanTheme(
-            name = "JARVIS WAVEFORM",
-            bg = Color.BLACK,
-            primary = Color.parseColor("#00E5FF"),
-            secondary = Color.parseColor("#40C4FF"),
-            accent = Color.parseColor("#FFB300"),
-            tick = Color.parseColor("#00E5FF"),
-            hudText = Color.parseColor("#00E5FF"),
-            dockBg = Color.argb(18, 0, 229, 255),
-            orbInner = Color.argb(242, 195, 250, 255),
-            orbMid = Color.argb(115, 0, 184, 212),
-            animStyle = "jarvis-waveform"
-        ),
-        MizanTheme(
-            name = "NEURAL NEXUS",
-            bg = Color.BLACK,
-            primary = Color.parseColor("#BB86FC"),
-            secondary = Color.parseColor("#03DAC5"),
-            accent = Color.parseColor("#E0B0FF"),
-            tick = Color.parseColor("#BB86FC"),
-            hudText = Color.parseColor("#D0A2FF"),
-            dockBg = Color.argb(18, 187, 134, 252),
-            orbInner = Color.argb(242, 230, 190, 255),
-            orbMid = Color.argb(122, 124, 77, 255),
-            animStyle = "neural-nexus"
-        ),
-        MizanTheme(
-            name = "SONAR MATRIX",
-            bg = Color.BLACK,
-            primary = Color.parseColor("#00E676"),
-            secondary = Color.parseColor("#69F0AE"),
-            accent = Color.WHITE,
-            tick = Color.parseColor("#00E676"),
-            hudText = Color.parseColor("#00E676"),
-            dockBg = Color.argb(18, 0, 230, 118),
-            orbInner = Color.argb(242, 210, 255, 228),
-            orbMid = Color.argb(115, 0, 200, 83),
-            animStyle = "sonar-matrix"
-        ),
-        MizanTheme(
-            name = "PLASMA RIBBON",
-            bg = Color.BLACK,
-            primary = Color.parseColor("#FF1744"),
-            secondary = Color.parseColor("#FF80AB"),
-            accent = Color.parseColor("#FFD600"),
-            tick = Color.parseColor("#FF1744"),
-            hudText = Color.parseColor("#FF5252"),
-            dockBg = Color.argb(18, 255, 23, 68),
-            orbInner = Color.argb(242, 255, 210, 220),
-            orbMid = Color.argb(122, 213, 0, 50),
-            animStyle = "plasma-ribbon"
-        )
+    val livingAiThemes = listOf(
+        MizanTheme(2, 0, "LIVING AI", "Jarvis Waveform", Color.parseColor("#020810"), Color.parseColor("#00E5FF"), Color.parseColor("#0A2C42"), Color.parseColor("#00FFCC"), Color.parseColor("#E6FCFF"), Color.parseColor("#70B0C4")),
+        MizanTheme(2, 1, "LIVING AI", "Neural Nexus", Color.parseColor("#000000"), Color.parseColor("#C084FC"), Color.parseColor("#3B0764"), Color.parseColor("#38BDF8"), Color.parseColor("#F8F0FF"), Color.parseColor("#A78BFA")),
+        MizanTheme(2, 2, "LIVING AI", "Solar Singularity", Color.parseColor("#0A0402"), Color.parseColor("#FF9100"), Color.parseColor("#421C05"), Color.parseColor("#FFD600"), Color.parseColor("#FFF6E8"), Color.parseColor("#C79663")),
+        MizanTheme(2, 3, "LIVING AI", "Quantum Gyro", Color.parseColor("#020B08"), Color.parseColor("#1DE9B6"), Color.parseColor("#09362B"), Color.parseColor("#00E676"), Color.parseColor("#E8FFF8"), Color.parseColor("#6EB8A5")),
+        MizanTheme(2, 4, "LIVING AI", "Sonar Matrix", Color.parseColor("#010A04"), Color.parseColor("#39FF14"), Color.parseColor("#0E3608"), Color.parseColor("#AEEA00"), Color.parseColor("#ECFFE8"), Color.parseColor("#79B86E")),
+        MizanTheme(2, 5, "LIVING AI", "Plasma Ribbon", Color.parseColor("#090210"), Color.parseColor("#F43F5E"), Color.parseColor("#3F0B24"), Color.parseColor("#A855F7"), Color.parseColor("#FFF0F5"), Color.parseColor("#C47D95"))
     )
 
-    fun withAlpha(color: Int, alphaFraction: Float): Int {
-        val a = (alphaFraction.coerceIn(0f, 1f) * 255f).toInt()
-        return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
+    private val allModes = listOf(cockpitThemes, bambooThemes, livingAiThemes)
+
+    fun getCurrentTheme(context: Context): MizanTheme {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val mode = prefs.getInt(KEY_MODE, 0).coerceIn(0, 2)
+        val style = prefs.getInt(KEY_STYLE, 0).coerceIn(0, 5)
+        return allModes[mode][style]
+    }
+
+    fun setTheme(context: Context, mode: Int, style: Int): MizanTheme {
+        val m = mode.coerceIn(0, 2)
+        val s = style.coerceIn(0, 5)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_MODE, m).putInt(KEY_STYLE, s).apply()
+        return allModes[m][s]
+    }
+
+    fun nextStyle(context: Context): MizanTheme {
+        val cur = getCurrentTheme(context)
+        return setTheme(context, cur.modeIndex, (cur.styleIndex + 1) % 6)
+    }
+
+    fun nextMode(context: Context): MizanTheme {
+        val cur = getCurrentTheme(context)
+        return setTheme(context, (cur.modeIndex + 1) % 3, cur.styleIndex)
+    }
+
+    fun randomTheme(context: Context): MizanTheme {
+        val cur = getCurrentTheme(context)
+        val m = Random.nextInt(3)
+        var s = Random.nextInt(6)
+        if (m == cur.modeIndex && s == cur.styleIndex) {
+            s = (s + 1) % 6
+        }
+        return setTheme(context, m, s)
     }
 }

@@ -4,8 +4,10 @@ import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.BatteryManager
@@ -14,211 +16,197 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
-import android.text.InputType
 import android.widget.EditText
 import android.widget.Toast
 
 class MainActivity : Activity(), MizanCanvasView.Callbacks {
 
-    private lateinit var clickSound: ClickSoundEngine
+    private lateinit var clickEngine: ClickSoundEngine
     private lateinit var canvasView: MizanCanvasView
-    private val prefs by lazy { getSharedPreferences("mizan_prefs", Context.MODE_PRIVATE) }
+
+    private val launcherCmdReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.getStringExtra(VoiceCommandProcessor.EXTRA_CMD_TYPE)) {
+                "REFRESH_THEME" -> {
+                    canvasView.theme = ThemeEngine.getCurrentTheme(this@MainActivity)
+                    canvasView.dialSlots = AppLauncherHelper.getDialSlots(this@MainActivity)
+                }
+                "HIDE_DOCK" -> canvasView.showDock = false
+                "SHOW_DOCK" -> canvasView.showDock = true
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        clickSound = ClickSoundEngine(this)
-        canvasView = MizanCanvasView(this, clickSound, this)
-
-        canvasView.currentMode = prefs.getInt("mode", 0)
-        canvasView.cockpitIdx = prefs.getInt("cockpit_idx", 0)
-        canvasView.bambooIdx = prefs.getInt("bamboo_idx", 0)
-        canvasView.aiCoreIdx = prefs.getInt("ai_idx", 0)
-        clickSound.soundEnabled = prefs.getBoolean("sfx", true)
-        canvasView.aiListening = MizanVoiceService.isAwake
-
+        clickEngine = ClickSoundEngine(this)
+        canvasView = MizanCanvasView(this, clickEngine, this)
         setContentView(canvasView)
-
-        MizanVoiceService.onStateChanged = { awake ->
-            runOnUiThread {
-                canvasView.aiListening = awake
-                canvasView.showBanner(if (awake) "MIZAN AI: AWAKE" else "MIZAN AI: SLEEPING")
-            }
-        }
     }
 
     override fun onResume() {
         super.onResume()
-        canvasView.pinnedApps = AppLauncherHelper.getPinnedDialApps(this)
-        canvasView.aiListening = MizanVoiceService.isAwake
+        canvasView.theme = ThemeEngine.getCurrentTheme(this)
+        canvasView.dialSlots = AppLauncherHelper.getDialSlots(this)
+        val filter = IntentFilter(VoiceCommandProcessor.ACTION_LAUNCHER_CMD)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(launcherCmdReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(launcherCmdReceiver, filter)
+        }
     }
 
+    override fun onPause() {
+        super.onPause()
+        try { unregisterReceiver(launcherCmdReceiver) } catch (_: Exception) {}
+    }
+
+    @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (canvasView.currentMode != 0) {
-            canvasView.currentMode = 0
-            canvasView.showBanner("MODE: COCKPIT")
+        // Launchers stay on home screen when Back is pressed
+    }
+
+    override fun onDialSlotTapped(slotIndex: Int) {
+        if (!AppLauncherHelper.launchDialSlot(this, slotIndex)) {
+            Toast.makeText(this, "App not installed. Long-press slot to customize.", Toast.LENGTH_SHORT).show()
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        MizanVoiceService.onStateChanged = null
-        clickSound.release()
-    }
-
-    override fun onThemeStateChanged(mode: Int, cockpitIdx: Int, bambooIdx: Int, aiIdx: Int, sfxOn: Boolean) {
-        prefs.edit()
-            .putInt("mode", mode)
-            .putInt("cockpit_idx", cockpitIdx)
-            .putInt("bamboo_idx", bambooIdx)
-            .putInt("ai_idx", aiIdx)
-            .putBoolean("sfx", sfxOn)
-            .apply()
-    }
-
-    override fun onLaunchApp(app: AppEntry) {
-        val ok = AppLauncherHelper.launchPackage(this, app.packageName, app.shortLabel)
-        if (ok) {
-            canvasView.showBanner("LAUNCHING: ${app.shortLabel}")
-        } else {
-            canvasView.showBanner("${app.shortLabel} NOT INSTALLED")
-        }
-    }
-
-    override fun onToggleVoiceAI() {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1001)
-            canvasView.showBanner("ALLOW MIC FOR MIZAN AI")
-            return
-        }
-
-        if (!Settings.canDrawOverlays(this)) {
-            AlertDialog.Builder(this)
-                .setTitle("Enable Floating Mizan Orb")
-                .setMessage("Allow 'Display over other apps' so Mizan AI can float over YouTube, WhatsApp, and Chrome.")
-                .setPositiveButton("Open Settings") { _, _ ->
-                    val i = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-                    startActivity(i)
-                }
-                .setNegativeButton("Skip for Now") { _, _ -> startOrToggleVoiceService() }
-                .show()
-            return
-        }
-
-        if (MizanAccessibilityService.instance == null && !prefs.getBoolean("acc_prompted", false)) {
-            prefs.edit().putBoolean("acc_prompted", true).apply()
-            AlertDialog.Builder(this)
-                .setTitle("Enable Hands-Free Gestures")
-                .setMessage("To let Mizan AI swipe up/down/left/right and type text inside other apps, turn on 'Mizan OS' in Accessibility Settings.")
-                .setPositiveButton("Open Accessibility") { _, _ ->
-                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                }
-                .setNegativeButton("Start Voice Only") { _, _ -> startOrToggleVoiceService() }
-                .show()
-            return
-        }
-
-        startOrToggleVoiceService()
-    }
-
-    private fun startOrToggleVoiceService() {
-        val intent = Intent(this, MizanVoiceService::class.java).apply {
-            if (MizanVoiceService.isRunning) {
-                action = MizanVoiceService.ACTION_TOGGLE_ACTIVE
-            }
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
-        }
-    }
-
-    override fun onOpenAllApps() {
-        val allApps = AppLauncherHelper.loadInstalledApps(this)
-        val names = allApps.map { it.label }.toTypedArray()
-
+    override fun onDialSlotLongPressed(slotIndex: Int) {
+        val apps = AppLauncherHelper.getInstalledApps(this, forceRefresh = true)
+        val labels = apps.map { it.label }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("ALL APPS (${allApps.size})")
-            .setItems(names) { _, which ->
-                val chosen = allApps[which]
-                AppLauncherHelper.launchPackage(this, chosen.packageName, chosen.label)
+            .setTitle("Customize Dial Slot ${slotIndex + 1}")
+            .setItems(labels) { _, which ->
+                val chosen = apps[which]
+                AppLauncherHelper.setDialSlot(this, slotIndex, chosen.label, chosen.packageName)
+                canvasView.dialSlots = AppLauncherHelper.getDialSlots(this)
+                Toast.makeText(this, "Slot ${slotIndex + 1} set to ${chosen.label}", Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton("Close", null)
-            .show()
-    }
-
-    override fun onOpenNotes() {
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            minLines = 5
-            setText(prefs.getString("quick_notes", ""))
-            hint = "Write a quick note..."
-        }
-        AlertDialog.Builder(this)
-            .setTitle("MIZAN NOTES")
-            .setView(input)
-            .setPositiveButton("Save") { _, _ ->
-                prefs.edit().putString("quick_notes", input.text.toString()).apply()
-                canvasView.showBanner("NOTE SAVED")
+            .setNeutralButton("Reset Defaults") { _, _ ->
+                AppLauncherHelper.resetDialSlots(this)
+                canvasView.dialSlots = AppLauncherHelper.getDialSlots(this)
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
-    override fun onOpenSysInfo() {
-        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val memInfo = ActivityManager.MemoryInfo()
-        am.getMemoryInfo(memInfo)
-        val availMb = memInfo.availMem / (1024 * 1024)
-        val totalMb = memInfo.totalMem / (1024 * 1024)
+    override fun onVoiceAiTapped() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 101)
+            return
+        }
+        startActivity(Intent(this, VoiceHudActivity::class.java))
+    }
 
-        val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-        val batPct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    override fun onAllAppsTapped() {
+        val drawer = AppDrawerDialog(this, canvasView.theme) {
+            canvasView.dialSlots = AppLauncherHelper.getDialSlots(this)
+        }
+        drawer.show()
+    }
+
+    override fun onNotesTapped() {
+        val prefs = getSharedPreferences("mizan_prefs", Context.MODE_PRIVATE)
+        val saved = prefs.getString("quick_notes", "") ?: ""
+        val input = EditText(this).apply {
+            setText(saved)
+            hint = "Write quick notes..."
+            minLines = 5
+            setPadding(36, 24, 36, 24)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Mizan Quick Notes")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                prefs.edit().putString("quick_notes", input.text.toString()).apply()
+                Toast.makeText(this, "Notes saved", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    override fun onSysInfoTapped() {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val mi = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(mi)
+        val freeRam = mi.availMem / (1024L * 1024L)
+        val totalRam = mi.totalMem / (1024L * 1024L)
 
         val stat = StatFs(Environment.getDataDirectory().path)
-        val freeGb = (stat.availableBytes / (1024.0 * 1024.0 * 1024.0))
-        val totalGb = (stat.totalBytes / (1024.0 * 1024.0 * 1024.0))
+        val freeGb = (stat.availableBytes.toDouble() / (1024.0 * 1024.0 * 1024.0))
+        val totalGb = (stat.totalBytes.toDouble() / (1024.0 * 1024.0 * 1024.0))
 
-        val accStatus = if (MizanAccessibilityService.instance != null) "ACTIVE" else "OFF (Tap button below)"
+        val batIntent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = batIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: 0
+        val scale = batIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val batPct = (level * 100) / scale.coerceAtLeast(1)
+
         val voiceStatus = when {
-            !MizanVoiceService.isRunning -> "OFF"
-            MizanVoiceService.isAwake -> "AWAKE (Listening)"
-            else -> "STANDBY"
+            MizanVoiceService.isListening -> "AWAKE (Listening)"
+            MizanVoiceService.isRunning -> "READY (Standby)"
+            else -> "OFF"
         }
+        val accStatus = if (MizanAccessibilityService.instance != null) "ACTIVE" else "OFF"
 
-        val info = "OS: Mizan OS v3.0\n" +
-            "Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
-            "RAM Free: $availMb MB / $totalMb MB\n" +
-            "Battery: $batPct%\n" +
-            "Storage Free: ${String.format("%.2f", freeGb)} GB / ${String.format("%.2f", totalGb)} GB\n" +
-            "Voice AI: $voiceStatus\n" +
-            "Gestures (Accessibility): $accStatus"
+        val msg = """
+            OS: Mizan OS v4.0
+            Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})
+            RAM Free: $freeRam MB / $totalRam MB
+            Battery: $batPct%
+            Storage Free: ${"%.2f".format(freeGb)} GB / ${"%.2f".format(totalGb)} GB
+            Voice AI: $voiceStatus
+            Gestures (Accessibility): $accStatus
+        """.trimIndent()
+
+        val orbBtnLabel = if (MizanVoiceService.isRunning) "STOP AI SERVICE" else "START FLOATING ORB"
 
         AlertDialog.Builder(this)
             .setTitle("MIZAN SYS INFO")
-            .setMessage(info)
-            .setPositiveButton("Accessibility Settings") { _, _ ->
+            .setMessage(msg)
+            .setPositiveButton("CLOSE", null)
+            .setNeutralButton("ACCESSIBILITY") { _, _ ->
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
-            .setNeutralButton("Stop AI Service") { _, _ ->
+            .setNegativeButton(orbBtnLabel) { _, _ ->
                 if (MizanVoiceService.isRunning) {
-                    startService(Intent(this, MizanVoiceService::class.java).apply {
-                        action = MizanVoiceService.ACTION_STOP_SERVICE
-                    })
-                    canvasView.showBanner("AI SERVICE STOPPED")
+                    stopService(Intent(this, MizanVoiceService::class.java))
+                    Toast.makeText(this, "Mizan AI Service stopped", Toast.LENGTH_SHORT).show()
+                } else {
+                    if (!Settings.canDrawOverlays(this)) {
+                        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                    } else {
+                        val svc = Intent(this, MizanVoiceService::class.java).apply {
+                            action = MizanVoiceService.ACTION_SHOW_ORB
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc) else startService(svc)
+                    }
                 }
             }
-            .setNegativeButton("Close", null)
             .show()
+    }
+
+    override fun onColorTapped() {
+        canvasView.theme = ThemeEngine.nextStyle(this)
+        Toast.makeText(this, canvasView.theme.styleName, Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onSfxTapped() {
+        clickEngine.enabled = !clickEngine.enabled
+        if (clickEngine.enabled) clickEngine.playDetentClick()
+        canvasView.invalidate()
+    }
+
+    override fun onModeTapped() {
+        canvasView.theme = ThemeEngine.nextMode(this)
+        Toast.makeText(this, "${canvasView.theme.modeName} — ${canvasView.theme.styleName}", Toast.LENGTH_SHORT).show()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 1001 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            onToggleVoiceAI()
-        } else {
-            Toast.makeText(this, "Microphone permission is needed for Voice AI", Toast.LENGTH_SHORT).show()
+        if (requestCode == 101 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            startActivity(Intent(this, VoiceHudActivity::class.java))
         }
     }
 }

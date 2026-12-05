@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Mizan OS</string>
-    <string name="accessibility_desc">Allows Mizan OS AI to perform hands-free swipe gestures, navigation, and voice typing across apps.</string>
+    <string name="accessibility_desc">Enables Mizan AI hands-free swiping, back/home navigation, and voice typing.</string>
 </resources>

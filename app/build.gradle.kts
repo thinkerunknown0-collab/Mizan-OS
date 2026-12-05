@@ -11,13 +11,17 @@ android {
         applicationId = "com.mizan.os"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "3.0-Mizan"
+        versionCode = 4
+        versionName = "4.0"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 
@@ -32,5 +36,5 @@ android {
 }
 
 dependencies {
-    // Pure Android framework + Kotlin stdlib only for ultra-low RAM (<30MB) on 2GB tablets
+    // Zero heavy UI library bloat — pure Android Framework + Kotlin for ~1 MB APK & ~25 MB RAM
 }
